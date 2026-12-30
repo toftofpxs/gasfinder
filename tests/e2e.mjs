@@ -56,7 +56,7 @@ async function scenario(name, { viewport = DESKTOP, geo = LYON, intercept }, run
       noOverflow: async () => { if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) throw new Error('défilement horizontal') },
       rows: () => page.$$eval('ol > li', (els) => els.map((e) => ({
         price: Number(e.querySelector('.price .sr-only')?.textContent.split(' ')[0].replace(',', '.')) || null,
-        km: ((s) => (s.endsWith('km') ? parseFloat(s.replace(',', '.')) : parseFloat(s) / 1000))(e.querySelector('strong').textContent.trim()),
+        km: ((s) => (s.includes('km') ? parseFloat(s.replace(',', '.')) : parseFloat(s) / 1000))(e.querySelector('strong').textContent.trim()),
       }))),
     }
     await page.goto(URL_)
@@ -77,16 +77,17 @@ const ascending = (a) => a.every((x, i) => i === 0 || a[i - 1] <= x)
 
 const all = [
   ['ordinateur : proche, moins chère, tri, carburant', {}, async (t) => {
-    await t.see('Les moins chères en SP95-E10'); await t.see('Votre plein'); await t.see('Lyon')
+    await t.see('Les moins chères'); await t.see('Votre plein'); await t.see('Lyon')
     await t.shot('desktop')
-    const tops = await t.page.$$eval('section[aria-label^="Les "]', (g) => g.map((x) => [x.getAttribute('aria-label').split(' en ')[0], x.querySelectorAll('li').length].join(' ')))
-    t.ok(tops.join() === 'Les moins chères 3,Les plus proches 3', `podiums : ${tops}`)
-    t.ok(ascending((await t.rows()).map((r) => r.price)), 'tri par prix par défaut')
+    const top = () => t.page.$$eval('section[aria-label^="Les "]', (g) => g.map((x) => `${x.getAttribute('aria-label')} ${x.querySelectorAll('li').length}`).join())
+    t.ok((await top()) === 'Les moins chères 3', `haut de page : ${await top()}`)
+    const prices = (await t.rows()).map((r) => r.price)
+    t.ok(prices.length > 5 && ascending(prices), 'tri par prix par défaut, sans doublon ni trou')
     await t.radio('Plus proches'); let rows = await t.rows()
-    t.ok(rows.length > 5 && ascending(rows.map((r) => r.km)), 'tri par distance')
+    t.ok(rows.length > 5 && ascending(rows.map((r) => r.km)), 'tri par distance'); t.ok((await top()) === 'Les plus proches 3', 'haut de page par distance')
     await t.radio('Moins chères'); rows = await t.rows()
     t.ok(ascending(rows.map((r) => r.price)), 'tri par prix')
-    await t.radio('GPLc'); await t.see('Les moins chères en GPLc'); await t.noOverflow()
+    await t.radio('GPLc'); await t.see('Seulement avec un prix en GPLc'); await t.noOverflow()
   }],
   ['liens d’itinéraire vers les coordonnées de la station', {}, async (t) => {
     await t.see('Votre plein')
@@ -113,9 +114,9 @@ const all = [
     await t.click('Revenir autour de ma position'); await t.see('à moins de 10\u00a0km')
   }],
   ['volume du plein et rayon', {}, async (t) => {
-    await t.see('Votre plein'); const before = await t.page.$eval('[aria-labelledby=savings-title] dd, [aria-labelledby=savings-title] p', (e) => e.textContent)
-    await t.page.focus('#litres'); await t.page.keyboard.press('End'); await t.see('100 L')
-    const after = await t.page.$eval('[aria-labelledby=savings-title] dd, [aria-labelledby=savings-title] p', (e) => e.textContent)
+    await t.see('Votre plein'); const before = await t.page.$eval('details dl, details p', (e) => e.textContent)
+    await t.page.click('summary'); await t.page.focus('#litres'); await t.page.keyboard.press('End'); await t.see('100 L')
+    const after = await t.page.$eval('details dl, details p', (e) => e.textContent)
     t.ok(before !== after, 'total inchangé')
     await t.radio('50 km'); await t.see('à moins de 50\u00a0km'); await t.shot('rayon50')
   }],
@@ -128,8 +129,8 @@ const all = [
   }],
   ['téléphone', { viewport: PHONE }, async (t) => {
     await t.see('Les moins chères'); await t.noOverflow(); await new Promise((r) => setTimeout(r, 600))
-    const bottom = await t.page.$eval('section[aria-label^="Les moins chères"] .price', (e) => e.getBoundingClientRect().bottom)
-    t.ok(bottom < PHONE.height, 'la moins chère n’est pas visible à l’arrivée'); await t.shot('mobile')
+    const bottom = await t.page.$eval('section[aria-label^="Les moins"]', (e) => e.getBoundingClientRect().bottom)
+    t.ok(bottom <= PHONE.height, `les 3 stations dépassent de l’écran (${bottom})`); await t.shot('mobile')
     await t.click('Agrandir la liste'); await t.shot('mobile-liste')
     await t.click('Réduire la liste'); await t.shot('mobile-carte')
     await t.page.waitForSelector('.pin-top'); await t.page.$eval('.pin-top', (m) => m.click()); await t.see('Prix au litre'); await t.noOverflow(); await t.shot('mobile-fiche')

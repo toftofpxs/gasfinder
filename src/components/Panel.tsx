@@ -5,7 +5,7 @@ const ORDER: Snap[] = ['peek', 'half', 'full']
 const NEXT_LABEL = { peek: 'Afficher la liste', half: 'Agrandir la liste', full: 'Réduire la liste' }
 
 export const snapHeight = (snap: Snap, available: number) =>
-  Math.round(snap === 'peek' ? Math.min(100, available * 0.3) : snap === 'half' ? Math.min(available * 0.64, 400) : available)
+  Math.round(snap === 'peek' ? Math.min(100, available * 0.3) : snap === 'half' ? Math.min(available * 0.67, 412) : available)
 
 /** Colonne fixe à partir de 900 px ; en dessous, tiroir à trois crans que l'on tire ou que l'on touche. */
 export function Panel({ snap, onSnap, available, overlay, overlayKey, children }: {

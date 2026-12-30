@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AboutDialog, RouteDialog } from './components/Dialogs'
-import { Highlights } from './components/Highlights'
 import { Panel, snapHeight, type Snap } from './components/Panel'
 import { PlaceSearch } from './components/PlaceSearch'
+import { Savings } from './components/Savings'
 import { StationDetail } from './components/StationDetail'
 import { StationList } from './components/StationList'
 import { StationMap, isInside, type VisibleArea } from './components/StationMap'
+import { TopStations } from './components/TopStations'
 import { InfoIcon, LocateIcon, LogoMark, Notice, RefreshIcon, Segmented } from './components/ui'
 import { useGeolocation } from './hooks/useGeolocation'
 import { useStations } from './hooks/useStations'
@@ -21,6 +22,8 @@ interface Origin extends Place {
   accuracyM?: number
 }
 
+/** Au-delà de trois, la liste du haut ne se lit plus d'un coup d'œil. */
+const TOP_COUNT = 3
 const MAX_ZONE_KM = 60
 const noNames: NameLookup = () => ({ name: null, doubtful: false })
 
@@ -97,16 +100,17 @@ export function App() {
     () => (center ? buildViews(stations.filter((s) => (zone ? isInside(zone, s) : distanceKm(center, s) <= activeRadius)), fuel, originPoint, names) : []),
     [stations, center, zone, activeRadius, fuel, originPoint, names],
   )
+  const activeSort: SortKey = originPoint ? sort : 'price'
   const views = useMemo(
-    () => sortViews(pricedOnly ? inRange.filter((v) => v.price) : inRange, originPoint ? sort : 'price'),
-    [inRange, pricedOnly, sort, originPoint],
+    () => sortViews(pricedOnly ? inRange.filter((v) => v.price) : inRange, activeSort),
+    [inRange, pricedOnly, activeSort],
   )
-  const nearest = useMemo(() => findNearest(views), [views])
+  // Un prix trop ancien ne peut pas figurer parmi « les moins chères ».
+  const top = useMemo(() => (activeSort === 'price' ? views.filter(isRankable) : views).slice(0, TOP_COUNT), [views, activeSort])
+  const others = useMemo(() => views.filter((v) => !top.includes(v)), [views, top])
   const cheapest = useMemo(() => findCheapest(views), [views])
-  const cheapestThree = useMemo(() => sortViews(views.filter(isRankable), 'price').slice(0, 3), [views])
-  const nearestThree = useMemo(() => (originPoint ? sortViews(views, 'distance').slice(0, 3) : []), [views, originPoint])
-  const reference = useMemo(() => findNearest(views.filter(isRankable)), [views])
-  const highlightedIds = useMemo(() => [nearest?.id, cheapest?.id].filter((id) => id !== undefined), [nearest, cheapest])
+  const nearestPriced = useMemo(() => findNearest(views.filter(isRankable)), [views])
+  const highlightedIds = useMemo(() => top.map((v) => v.id), [top])
   const selected = inRange.find((v) => v.id === selectedId) ?? null
 
   const frame = useMemo(
@@ -188,7 +192,7 @@ export function App() {
         <Panel snap={snap} onSnap={setSnap} available={size.height} overlayKey={selectedId}
           overlay={selected && <StationDetail station={selected} fuel={fuel} onBack={() => setSelectedId(null)} onRoute={setRouteTo} />}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-[900px]:p-4">
-            <div className="flex items-center justify-between gap-2 px-1 max-[899px]:-order-1">
+            <div className="flex items-center justify-between gap-2 px-1">
               <p aria-live="polite" className="leading-snug">
                 {status === 'ready' ? (
                   <><strong className="font-semibold">{count} station{count > 1 ? 's' : ''}</strong> {zone ? 'dans la zone affichée' : `à moins de ${radius}\u00a0km`}</>
@@ -222,17 +226,11 @@ export function App() {
               </Notice>
             )}
 
-            {(center || loading) && status !== 'error' && (
-              <>
-                {zone && originPoint && <button type="button" onClick={backToOrigin} className="min-h-11 rounded-lg bg-mint font-semibold text-forest hover:bg-line">Revenir autour de {origin!.gps ? 'ma position' : origin!.label}</button>}
-                <Segmented legend="Rayon de recherche" options={RADII.map((r) => ({ value: r, label: `${r} km` }))} value={zone ? null : radius}
-                  onChange={(r) => { setRadius(r); if (originPoint) backToOrigin() }} />
-              </>
-            )}
+            {zone && originPoint && <button type="button" onClick={backToOrigin} className="min-h-11 rounded-lg bg-mint font-semibold text-forest hover:bg-line">Revenir autour de {origin!.gps ? 'ma position' : origin!.label}</button>}
 
             {loading && inRange.length === 0 ? (
               <div aria-hidden="true" className="grid gap-3">
-                <div className="skeleton h-72 rounded-xl" /><div className="skeleton h-28 rounded-xl" /><div className="skeleton h-28 rounded-xl" />
+                <div className="skeleton h-12 rounded-lg" /><div className="skeleton h-64 rounded-xl" />
               </div>
             ) : status === 'ready' && count === 0 ? (
               <Notice title={inRange.length ? `Aucun prix de ${fuelLabel(fuel)} ici` : 'Aucune station à proximité'}
@@ -242,19 +240,32 @@ export function App() {
                   : 'Les données officielles couvrent la France métropolitaine et la Corse.'}
               </Notice>
             ) : count > 0 && (
-              <Highlights fuel={fuel} zone={zone !== null} pricedOnly={pricedOnly} cheapestThree={cheapestThree} nearestThree={nearestThree} reference={reference} litres={litres} onLitres={setLitres} onSelect={select} onRoute={setRouteTo} />
+              <>
+                {originPoint && <Segmented legend="Trier par" options={[{ value: 'price', label: 'Moins chères' }, { value: 'distance', label: 'Plus proches' }]} value={sort} onChange={setSort} />}
+                {top.length > 0
+                  ? <TopStations title={`${activeSort === 'price' ? 'Les moins chères' : 'Les plus proches'}${zone ? ' de la zone' : ''}`} stations={top} onSelect={select} onRoute={setRouteTo} />
+                  : <Notice title="Aucun prix récent">Les prix publiés ici ont plus de 30 jours. Ils sont affichés plus bas, avec leur date.</Notice>}
+                {nearestPriced && cheapest && <Savings nearest={nearestPriced} cheapest={cheapest} litres={litres} onLitres={setLitres} />}
+              </>
             )}
 
-            {inRange.length > 0 && (
-              <div className="sticky top-0 z-10 -mx-3 bg-mist px-3 py-2 min-[900px]:-mx-4 min-[900px]:px-4">
-                {originPoint && <Segmented legend="Trier par" options={[{ value: 'price', label: 'Moins chères' }, { value: 'distance', label: 'Plus proches' }]} value={sort} onChange={setSort} />}
+            {(center || loading) && status !== 'error' && (
+              <div>
+                <Segmented legend="Rayon de recherche" options={RADII.map((r) => ({ value: r, label: `${r} km` }))} value={zone ? null : radius}
+                  onChange={(r) => { setRadius(r); if (originPoint) backToOrigin() }} />
                 <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 px-1">
                   <input type="checkbox" checked={pricedOnly} onChange={(e) => setPricedOnly(e.target.checked)} className="size-5 accent-leaf-ink" />
                   Seulement avec un prix en {fuelLabel(fuel)}
                 </label>
               </div>
             )}
-            {count > 0 && <StationList views={views} sort={originPoint ? sort : 'price'} onSelect={select} onRoute={setRouteTo} />}
+
+            {others.length > 0 && (
+              <>
+                <h2 className="px-1 font-sign text-xl font-bold">Autres stations</h2>
+                <StationList views={others} sort={activeSort} firstRank={top.length + 1} onSelect={select} onRoute={setRouteTo} />
+              </>
+            )}
           </div>
         </Panel>
 

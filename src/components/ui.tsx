@@ -41,7 +41,7 @@ export function Notice({ tone = 'info', title, children, action }: {
   action?: { label: string; onClick: () => void }
 }) {
   return (
-    <div role="status" className={`rounded-lg p-4 max-[899px]:-order-1 ${tone === 'warn' ? 'bg-amber-wash' : 'bg-mint'}`}>
+    <div role="status" className={`rounded-lg p-4 ${tone === 'warn' ? 'bg-amber-wash' : 'bg-mint'}`}>
       <p className="font-semibold">{title}</p>
       {children && <p className="mt-1 text-[15px] leading-snug">{children}</p>}
       {action && (

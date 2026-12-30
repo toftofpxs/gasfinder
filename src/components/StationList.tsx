@@ -6,9 +6,11 @@ import { Price, RouteIcon } from './ui'
 
 const PAGE = 25
 
-export function StationList({ views, sort, onSelect, onRoute }: {
+export function StationList({ views, sort, firstRank, onSelect, onRoute }: {
   views: StationView[]
   sort: SortKey
+  /** Rang de la première ligne, à la suite des stations mises en avant. */
+  firstRank: number
   onSelect: (id: number) => void
   onRoute: (s: StationView) => void
 }) {
@@ -24,7 +26,7 @@ export function StationList({ views, sort, onSelect, onRoute }: {
               <div className="min-w-0">
                 <h3 className="font-sign text-lg leading-tight font-bold">
                   <button type="button" onClick={() => onSelect(v.id)} className="text-left after:absolute after:inset-0">
-                    {sort === 'price' && v.level && <span className="mr-1.5 text-slate">{i + 1}.</span>}{v.name}
+                    {sort === 'price' && v.level && <span className="mr-1.5 text-slate">{i + firstRank}.</span>}{v.name}
                   </button>
                 </h3>
                 <p className="text-[15px] leading-snug text-slate">{v.address}, {v.postcode} {v.city}</p>
