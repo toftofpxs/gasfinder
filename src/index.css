@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-sign: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  --color-forest: #0b3b2e;
+  --color-forest-deep: #072a21;
+  --color-leaf: #1fc46b;
+  --color-leaf-ink: #0a7a42;
+  --color-mint: #e4f6ec;
+  --color-ink: #23292b;
+  --color-slate: #59646a;
+  --color-line: #dde3e0;
+  --color-mist: #f3f6f4;
+  --color-brick: #b3402e;
+  --color-amber-ink: #85560a;
+  --color-amber-wash: #fdf3dc;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    overflow: hidden;
+    background: var(--color-mist);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, [role='option'], summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-leaf); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(7 42 33 / 0.55); }
+}
+
+/* Chiffres du totem : le millième est en exposant, comme sur les panneaux des stations. */
+.price { font-family: var(--font-sign); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.price sup { font-size: 0.58em; line-height: 0; top: -0.62em; margin-left: 0.04em; }
+
+/* Carte */
+.leaflet-container { font: inherit; background: #e9efeb; }
+.leaflet-tile-pane { filter: saturate(0.45) contrast(0.95) brightness(1.04); }
+.leaflet-container .leaflet-control-attribution { font-size: 11px; color: var(--color-slate); background: rgb(255 255 255 / 0.85); }
+.leaflet-container .leaflet-control-attribution a { color: inherit; text-decoration: underline; }
+
+.pin { width: 0 !important; height: 0 !important; }
+.pin-tag {
+  position: absolute; bottom: 5px; left: 0; transform: translateX(-50%);
+  padding: 4px 7px 5px; border-radius: 6px; border: 1.5px solid #fff;
+  font-size: 15px; box-shadow: 0 1px 4px rgb(7 42 33 / 0.35);
+}
+.pin-tag::after {
+  content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -5px;
+  border: 5px solid transparent; border-bottom: 0; border-top-color: var(--pin); }
+.pin-tag { background: var(--pin); color: #fff; }
+.pin-low { --pin: var(--color-leaf-ink); }
+.pin-mid { --pin: var(--color-ink); }
+.pin-high { --pin: var(--color-brick); }
+.pin-none { --pin: #7b868b; }
+.pin-top .pin-tag { font-size: 18px; padding: 5px 9px 6px; border-color: var(--color-leaf); border-width: 2.5px; }
+.pin-selected .pin-tag { font-size: 19px; padding: 6px 10px 7px; outline: 3px solid var(--color-forest); }
+.pin-dot { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--pin); border: 2px solid #fff; box-shadow: 0 1px 2px rgb(7 42 33 / 0.4); }
+.pin-dot::before { content: ''; position: absolute; inset: -8px; }
+
+.me { width: 0 !important; height: 0 !important; }
+.me i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: #1b66d6; border: 4px solid #fff; box-shadow: 0 0 0 1px rgb(27 102 214 / 0.5), 0 2px 6px rgb(0 0 0 / 0.35); }
+
+/* Panneau : colonne sur ordinateur, tiroir sur téléphone. */
+.panel { height: var(--sheet); transition: height 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.panel[data-dragging] { transition: none; }
+@media (min-width: 900px) { .panel { height: auto; } }
+
+.skeleton { background: linear-gradient(90deg, #e6ece9 25%, #f2f6f4 50%, #e6ece9 75%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
