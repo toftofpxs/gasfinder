@@ -15,7 +15,7 @@ Stations-service autour de soi, prix officiels datés, itinéraire en un geste. 
 
 ## Mise en ligne
 
-Le site est publié avec GitHub Pages : https://toftofpxs.github.io/gasfinderFR/. Après une modification, `npm run deploy` génère le site et met à jour la branche `gh-pages`.
+Le site est publié avec GitHub Pages : https://toftofpxs.github.io/gasfinder/. Après une modification, `npm run deploy` génère le site et met à jour la branche `gh-pages`.
 
 Ailleurs : déposer `dist/` sur n'importe quel hébergeur statique (Netlify, Vercel, Cloudflare Pages…) : commande `npm run build`, dossier `dist`. **Le HTTPS est obligatoire** : sans lui, les navigateurs bloquent la géolocalisation.
 
