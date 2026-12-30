@@ -71,6 +71,23 @@
 .skeleton { background: linear-gradient(90deg, #e6ece9 25%, #f2f6f4 50%, #e6ece9 75%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
 
+/* Fenêtres : montent du bas sur téléphone, se posent au centre sur grand écran. */
+.sheet { --from: translateY(100%); animation: sheet-in 0.32s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.sheet::backdrop { animation: fade-in 0.25s ease-out both; }
+.sheet[data-closing] { animation: sheet-out 0.2s ease-in both; }
+.sheet[data-closing]::backdrop { animation: fade-out 0.2s ease-in both; }
+@media (min-width: 640px) { .sheet { --from: translateY(20px) scale(0.96); --from-opacity: 0; } }
+.rise { animation: rise 0.3s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+@keyframes sheet-in { from { transform: var(--from); opacity: var(--from-opacity, 1); } }
+@keyframes sheet-out { to { transform: var(--from); opacity: var(--from-opacity, 1); } }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Retour au toucher sur tous les boutons. */
+button { transition: scale 0.15s ease-out, background-color 0.15s, color 0.15s; }
+button:active:not(:disabled) { scale: 0.96; }
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after, *::backdrop { animation: none !important; transition: none !important; }
 }

@@ -1,43 +1,81 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { NAV_APPS } from '../lib/navigation'
 import type { StationView } from '../lib/types'
-import { CloseIcon } from './ui'
+import { CloseIcon, RouteIcon } from './ui'
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Modal({ title, onClose, children }: {
+  title: string
+  onClose: () => void
+  /** Reçoit la fermeture animée, pour les actions qui closent la fenêtre. */
+  children: ReactNode | ((close: () => void) => ReactNode)
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
     if (dialog && !dialog.open) dialog.showModal()
   }, [])
+
+  const close = useCallback(async () => {
+    const dialog = ref.current
+    if (!dialog || dialog.dataset.closing !== undefined) return
+    dialog.dataset.closing = ''
+    // Sans animation (préférence système), la liste est vide et la fermeture immédiate.
+    await Promise.allSettled(dialog.getAnimations().map((a) => a.finished))
+    dialog.close()
+  }, [])
+
   return (
-    <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()} aria-label={title}
-      className="m-auto mb-0 max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white text-ink sm:mb-auto sm:rounded-2xl">
+    <dialog ref={ref} onClose={onClose} aria-label={title}
+      onCancel={(e) => { e.preventDefault(); void close() }}
+      onClick={(e) => { if (e.target === ref.current) void close() }}
+      className="sheet m-auto mb-0 max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white text-ink sm:mb-auto sm:rounded-2xl">
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div className="flex items-start justify-between gap-3">
           <h2 className="pt-1.5 font-sign text-2xl leading-tight font-bold">{title}</h2>
-          <button type="button" onClick={() => ref.current?.close()} aria-label="Fermer" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-mist"><CloseIcon /></button>
+          <button type="button" onClick={() => void close()} aria-label="Fermer" className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-lg hover:bg-mist"><CloseIcon /></button>
         </div>
-        {children}
+        {typeof children === 'function' ? children(() => void close()) : children}
       </div>
     </dialog>
   )
 }
 
+/** Temps de voir le choix confirmé. Le lien, lui, s'ouvre immédiatement. */
+const CONFIRM_MS = 550
+
 export function RouteDialog({ station, onClose }: { station: StationView; onClose: () => void }) {
+  const [chosen, setChosen] = useState<string | null>(null)
+  const timer = useRef<number>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+
   return (
     <Modal title="Ouvrir l’itinéraire" onClose={onClose}>
-      <p className="mt-1 leading-snug"><strong className="font-semibold">{station.name}</strong><br />{station.address}, {station.postcode} {station.city}</p>
-      {station.doubtfulPosition && <DoubtfulPosition />}
-      <ul className="mt-4 grid gap-2">
-        {NAV_APPS.map((app) => (
-          <li key={app.id}>
-            <a href={app.url(station)} target="_blank" rel="noopener noreferrer" onClick={onClose}
-              className="flex min-h-14 items-center justify-between rounded-lg bg-forest px-4 text-lg font-semibold text-white hover:bg-forest-deep">
-              {app.label}<span className="text-sm font-medium text-white/75">Ouvrir</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {(close) => (
+        <>
+          <p className="mt-1 leading-snug"><strong className="font-semibold">{station.name}</strong><br />{station.address}, {station.postcode} {station.city}</p>
+          {station.doubtfulPosition && <DoubtfulPosition />}
+          <ul className="mt-4 grid gap-2">
+            {NAV_APPS.map((app, i) => (
+              <li key={app.id} className="rise" style={{ animationDelay: `${70 + i * 45}ms` }}>
+                <a href={app.url(station)} target="_blank" rel="noopener noreferrer"
+                  onClick={() => {
+                    setChosen(app.id)
+                    clearTimeout(timer.current)
+                    timer.current = window.setTimeout(close, CONFIRM_MS)
+                  }}
+                  className={`group flex min-h-14 items-center justify-between rounded-lg px-4 text-lg font-semibold transition-[background-color,color,opacity,scale] duration-200 active:scale-[0.97] ${
+                    chosen === app.id ? 'bg-leaf text-forest-deep' : 'bg-forest text-white hover:bg-forest-deep'} ${chosen && chosen !== app.id ? 'opacity-35' : ''}`}>
+                  {app.label}
+                  <span className="flex items-center gap-2 text-sm font-medium">
+                    {chosen === app.id && 'Ouverture…'}
+                    <RouteIcon className={`transition-transform duration-300 ${chosen === app.id ? 'translate-x-1' : 'group-hover:translate-x-1'}`} />
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </Modal>
   )
 }

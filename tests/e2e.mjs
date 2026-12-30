@@ -96,6 +96,20 @@ const all = [
     const coords = links.map((l) => decodeURIComponent(l).match(/(-?\d+\.\d+),(-?\d+\.\d+)/)?.[0])
     t.ok(links.length === 3 && coords[0] && new Set(coords).size === 1, `liens ${links}`)
     await t.shot('itineraire')
+    // Le choix est confirmé à l'écran, puis la fenêtre se ferme ; le vrai lien est neutralisé.
+    await t.page.evaluate(() => document.addEventListener('click', (e) => e.target.closest('dialog a') && e.preventDefault(), true))
+    await t.page.$eval('dialog a', (a) => a.click()); await t.see('Ouverture…')
+    await t.page.waitForFunction(() => !document.querySelector('dialog'), { timeout: 3000 })
+    for (const how of ['Escape', 'Fermer']) {
+      await t.page.$eval('ol > li button[aria-label^="Itinéraire"]', (b) => b.click()); await t.page.waitForSelector('dialog[open]')
+      t.ok(await t.page.$eval('dialog', (d) => d.getAnimations().length > 0), 'ouverture sans animation')
+      if (how === 'Escape') await t.page.keyboard.press('Escape'); else await t.page.$eval('dialog button', (b) => b.click())
+      await t.page.waitForFunction(() => !document.querySelector('dialog'), { timeout: 3000 })
+    }
+    await t.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    await t.page.$eval('ol > li button[aria-label^="Itinéraire"]', (b) => b.click()); await t.page.waitForSelector('dialog[open]')
+    t.ok(await t.page.$eval('dialog', (d) => d.getAnimations().length === 0), 'animations réduites non respectées')
+    await t.page.keyboard.press('Escape'); await t.page.waitForFunction(() => !document.querySelector('dialog'), { timeout: 3000 })
   }],
   ['marqueur vers fiche, puis retour', {}, async (t) => {
     await t.see('Votre plein')
@@ -138,6 +152,9 @@ const all = [
   ['téléphone, itinéraire', { viewport: PHONE }, async (t) => {
     await t.see('Les moins chères')
     await t.page.$eval('button[aria-label^="Itinéraire"]', (b) => b.click()); await t.see('Ouvrir l’itinéraire'); await t.shot('mobile-itineraire')
+    await t.page.evaluate(() => document.addEventListener('click', (e) => e.target.closest('dialog a') && e.preventDefault(), true))
+    await t.page.$$eval('dialog a', (a) => a[1].click()); await new Promise((r) => setTimeout(r, 300))
+    if (shots) await t.page.screenshot({ path: `${shots}/mobile-choix.png` })
   }],
   ['source en panne (HTTP 503)', { intercept: (r) => isApi(r) && (r.respond({ status: 503, headers: CORS, body: '' }), true) }, async (t) => {
     await t.see('Données indisponibles'); t.ok(!(await t.page.$('.pin')), 'marqueurs présents sans données'); await t.shot('panne')
