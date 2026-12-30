@@ -1,6 +1,7 @@
 import { FUELS } from '../lib/fuels'
 import { tidyCase } from '../lib/format'
 import { distanceKm } from '../lib/geo'
+import { MAX_RANKED_AGE_DAYS } from '../lib/ranking'
 import { toWallClock } from '../lib/time'
 import type { FuelId, FuelPrice, LatLon, OpeningDay, Station } from '../lib/types'
 import { FetchError, getJson } from './http'
@@ -14,6 +15,9 @@ const FIELDS = [
   ...FUELS.flatMap((f) => [`${f.id}_prix`, `${f.id}_maj`]),
 ].join(',')
 
+const MIN_PRICE = 0.3
+const MAX_PRICE = 5
+
 type Raw = Record<string, unknown>
 
 const text = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -21,7 +25,7 @@ const text = (v: unknown) => (typeof v === 'string' ? v : '')
 function parsePrice(value: unknown, updated: unknown): FuelPrice | null {
   const updatedAt = toWallClock(text(updated))
   // Un prix sans date, ou manifestement mal saisi (0,001 € ; 18 €), n'est pas présentable.
-  if (typeof value !== 'number' || value < 0.3 || value > 5 || !updatedAt) return null
+  if (typeof value !== 'number' || value < MIN_PRICE || value > MAX_PRICE || !updatedAt) return null
   return { value, updatedAt }
 }
 
@@ -141,4 +145,33 @@ export async function loadStations(
     if (older) return { batch: older, failure: err }
     throw err
   }
+}
+
+const cheapestCache = new Map<string, { at: number; station: Station | null }>()
+
+/** Station la moins chère d'un département ou d'une région, prix récents uniquement. */
+export async function loadCheapestIn(
+  area: { field: 'code_departement' | 'code_region'; code: string },
+  fuel: FuelId,
+  near: LatLon,
+  signal?: AbortSignal,
+): Promise<Station | null> {
+  const point = `${near.lon.toFixed(2)} ${near.lat.toFixed(2)}`
+  const key = [area.field, area.code, fuel, point].join('|')
+  const hit = cheapestCache.get(key)
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.station
+
+  const oldest = new Date(Date.now() - (MAX_RANKED_AGE_DAYS - 1) * 86_400_000).toISOString().slice(0, 10)
+  const query = new URLSearchParams({
+    select: FIELDS,
+    where: `${area.field}="${area.code}" and ${fuel}_prix>=${MIN_PRICE} and ${fuel}_prix<=${MAX_PRICE} and ${fuel}_maj>=date'${oldest}'`,
+    // À prix égal, la plus proche.
+    order_by: `${fuel}_prix, distance(geom, geom'POINT(${point})')`,
+    limit: '1',
+  })
+  const { results } = (await getJson(`${DATASET}/records?${query}`, signal)) as { results?: Raw[] }
+  if (!results) throw new FetchError('source', 'Format inattendu')
+  const station = results[0] ? parseStation(results[0]) : null
+  cheapestCache.set(key, { at: Date.now(), station })
+  return station
 }

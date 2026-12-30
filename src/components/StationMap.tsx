@@ -60,7 +60,8 @@ export function StationMap(props: Props) {
     layer.clearLayers()
     const bounds = m.getBounds().pad(0.15)
     const priority = (v: StationView) => (v.id === selected?.id ? 0 : highlightedIds.includes(v.id) ? 1 : v.level === 'low' ? 2 : 3)
-    const visible = views
+    const shown = selected && !views.some((v) => v.id === selected.id) ? [...views, selected] : views
+    const visible = shown
       .filter((v) => bounds.contains([v.lat, v.lon]))
       .sort((a, b) => priority(a) - priority(b) || (a.price?.value ?? 9) - (b.price?.value ?? 9))
 
@@ -154,7 +155,7 @@ export function StationMap(props: Props) {
   useEffect(() => {
     if (!selected) return
     move((m) =>
-      m.panInside([selected.lat, selected.lon], { paddingTopLeft: [60, 80], paddingBottomRight: [70, bottomInset + 40], animate: false }),
+      m.panInside([selected.lat, selected.lon], { paddingTopLeft: [60, 80], paddingBottomRight: [110, bottomInset + 40], animate: false }),
     )
     programmatic.current = false
   }, [selected?.id, bottomInset])

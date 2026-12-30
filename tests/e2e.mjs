@@ -134,6 +134,24 @@ const all = [
     t.ok(before !== after, 'total inchangé')
     await t.radio('50 km'); await t.see('à moins de 50\u00a0km'); await t.shot('rayon50')
   }],
+  ['meilleur prix par secteur, dans l’Essonne', { viewport: PHONE, geo: { latitude: 48.7309, longitude: 2.2713, accuracy: 20 } }, async (t) => {
+    await t.see('Le moins cher par secteur')
+    await t.page.waitForFunction(() => document.querySelectorAll('[aria-labelledby=areas-title] li .price').length === 4, { timeout: 25000 })
+    const rows = await t.page.$$eval('[aria-labelledby=areas-title] li', (l) => l.map((x) => [x.getAttribute('aria-label'), Number(x.querySelector('.price .sr-only').textContent.split(' ')[0].replace(',', '.'))]))
+    if (shots) console.log(JSON.stringify(rows))
+    t.ok(rows[0][0] === 'Votre ville : Massy' && rows[1][0].startsWith('Ville voisine') && rows[2][0] === 'Département : Essonne' && rows[3][0] === 'Région : Île-de-France', JSON.stringify(rows))
+    t.ok(rows[2][1] <= rows[0][1] && rows[3][1] <= rows[2][1], 'la région doit être au plus au prix du département, lui-même au plus à celui de la ville')
+    // Référence indépendante du code de l'application.
+    const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10)
+    const q = new URLSearchParams({ select: 'min(e10_prix) as p', where: `departement="Essonne" and e10_prix>=0.3 and e10_maj>=date'${since}'` })
+    const ref = await (await fetch(`https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?${q}`)).json()
+    t.ok(ref.results[0].p === rows[2][1], `Essonne : ${rows[2][1]} affiché, ${ref.results[0].p} attendu`)
+    await t.noOverflow(); await t.click('Agrandir la liste'); await t.page.$eval('#areas-title', (e) => e.scrollIntoView()); await t.shot('secteurs')
+    await t.page.$eval('[aria-label^="Région"] button', (b) => b.click()); await t.see('Prix au litre'); await t.page.waitForSelector('.pin-selected'); await t.shot('secteur-fiche')
+    t.ok(await t.page.evaluate(() => { const p = document.querySelector('.pin-selected .pin-tag').getBoundingClientRect(); const z = document.querySelector('[aria-label="Zoom avant"]').getBoundingClientRect(); return p.right <= z.left }), 'étiquette sous les boutons de zoom')
+    await t.click('Toutes les stations'); await t.see('Le moins cher par secteur')
+    await t.radio('GPLc'); await t.see('Le moins cher par secteur en GPLc')
+  }],
   ['refus, puis code postal', { geo: null }, async (t) => {
     await t.see('Géolocalisation refusée'); await t.shot('refus')
     await t.page.click('#place-search'); await t.page.type('#place-search', '13100'); await t.see('Aix-en-Provence'); await t.shot('recherche')

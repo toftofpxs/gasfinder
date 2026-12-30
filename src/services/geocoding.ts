@@ -6,7 +6,7 @@ const API = 'https://data.geopf.fr/geocodage'
 /* API Découpage administratif : seule à relier un code postal à toutes ses communes (13100 → Aix-en-Provence). */
 const COMMUNES = 'https://geo.api.gouv.fr/communes'
 
-interface Commune {
+interface RawCommune {
   nom: string
   centre: { coordinates: [number, number] }
   population?: number
@@ -15,7 +15,7 @@ interface Commune {
 
 async function searchPostcode(postcode: string, signal?: AbortSignal): Promise<Place[]> {
   const params = new URLSearchParams({ codePostal: postcode, fields: 'nom,centre,population,departement' })
-  const found = (await getJson(`${COMMUNES}?${params}`, signal)) as Commune[]
+  const found = (await getJson(`${COMMUNES}?${params}`, signal)) as RawCommune[]
   return found
     .sort((a, b) => (b.population ?? 0) - (a.population ?? 0))
     .slice(0, 5)
@@ -50,6 +50,30 @@ export async function searchPlaces(input: string, signal?: AbortSignal): Promise
     label: p.label,
     detail: p.type === 'municipality' ? [p.postcode, p.context?.split(', ')[1]].filter(Boolean).join(', ') : undefined,
   }))
+}
+
+interface Area {
+  code: string
+  name: string
+}
+
+export interface Commune {
+  name: string
+  department: Area
+  region: Area
+}
+
+/** Commune, département et région contenant ce point ; `null` hors de France. */
+export async function findCommune({ lat, lon }: LatLon, signal?: AbortSignal): Promise<Commune | null> {
+  const params = new URLSearchParams({ lat: lat.toFixed(3), lon: lon.toFixed(3), fields: 'nom,departement,region' })
+  type Raw = { nom: string; departement?: { code: string; nom: string }; region?: { code: string; nom: string } }
+  const [c] = (await getJson(`${COMMUNES}?${params}`, signal)) as Raw[]
+  if (!c?.departement || !c.region) return null
+  return {
+    name: c.nom,
+    department: { code: c.departement.code, name: c.departement.nom },
+    region: { code: c.region.code, name: c.region.nom },
+  }
 }
 
 /** Nom de la commune ; `null` si le service ne répond pas (l'application reste utilisable). */

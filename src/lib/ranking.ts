@@ -67,6 +67,28 @@ export function findCheapest(views: StationView[]): StationView | null {
   return ranked.length ? ranked.reduce((best, v) => (byPrice(v, best) < 0 ? v : best)) : null
 }
 
+/** « ST-GENIS LAVAL », « Saint-Genis-Laval » et « Lyon 3e Arrondissement » / « Lyon » doivent se reconnaître. */
+export const cityKey = (name: string) =>
+  name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/\d+\s*(er|e|eme)?\b|\barrondissement\b|\bcedex\b/g, ' ')
+    .replace(/[^a-z]+/g, ' ')
+    .trim()
+    .replace(/\bst\b/g, 'saint')
+    .replace(/\bste\b/g, 'sainte')
+
+/** Meilleur prix de la commune, et de la commune voisine : celle de la station extérieure la plus proche. */
+export function bestByCity(views: StationView[], city: string) {
+  const ranked = views.filter(isRankable)
+  const inCity = (key: string) => findCheapest(ranked.filter((v) => cityKey(v.city) === key))
+  const own = cityKey(city)
+  const closest = findNearest(ranked.filter((v) => v.city && cityKey(v.city) !== own))
+  return { own: inCity(own), neighbour: closest && inCity(cityKey(closest.city)) }
+}
+
 export interface Savings {
   nearestTotal: number
   cheapestTotal: number

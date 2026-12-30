@@ -28,7 +28,7 @@ Tout autre hébergeur statique convient aussi. **Le HTTPS est obligatoire** : sa
 | Prix, adresses, coordonnées, services, horaires | [data.economie.gouv.fr](https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/), le flux de prix-carburants.gouv.fr | Licence Ouverte |
 | Enseignes | OpenStreetMap, par identifiant officiel (`ref:FR:prix-carburants`) | ODbL |
 | Recherche d'adresse | Géoplateforme IGN | Licence Ouverte |
-| Recherche par code postal | geo.api.gouv.fr | Licence Ouverte |
+| Code postal, commune, département, région | geo.api.gouv.fr | Licence Ouverte |
 | Fond de carte | OpenStreetMap | ODbL |
 
 Toutes ces API acceptent les appels directs du navigateur : aucun proxy n'est nécessaire.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { formatDistance, tidyCase } from '../src/lib/format'
 import { distanceKm } from '../src/lib/geo'
 import { NAV_APPS } from '../src/lib/navigation'
-import { buildViews, computeSavings, findCheapest, findNearest, priceLevels, sortViews } from '../src/lib/ranking'
+import { bestByCity, buildViews, cityKey, computeSavings, findCheapest, findNearest, priceLevels, sortViews } from '../src/lib/ranking'
 import { ageInDays, formatUpdate, toWallClock } from '../src/lib/time'
 import { parseOpening, parseStation } from '../src/services/stations'
 
@@ -59,6 +59,20 @@ describe('classements', () => {
   it('listes vides', () => {
     expect(findNearest([])).toBeNull()
     expect(findCheapest(views(raw(1, 0, null)))).toBeNull()
+  })
+  it('meilleur prix de la ville et de la voisine', () => {
+    const at = (id: number, dLat: number, prix: number, ville: string) => ({ ...raw(id, dLat, prix), ville })
+    const v = views(at(1, 0.01, 1.9, 'LYON'), at(2, 0.03, 1.8, 'Lyon'), at(3, 0.04, 1.85, 'BRON'), at(4, 0.06, 1.75, 'Bron'), at(5, 0.05, 1.5, 'Vaulx'))
+    const best = bestByCity(v, 'Lyon')
+    expect(best.own!.id).toBe(2)
+    expect(best.neighbour!.id).toBe(4)
+    expect(bestByCity([], 'Lyon')).toEqual({ own: null, neighbour: null })
+  })
+  it('rapproche les variantes de noms de ville', () => {
+    expect(cityKey('ST-GENIS LAVAL')).toBe(cityKey('Saint-Genis-Laval'))
+    expect(cityKey('Lyon 3e Arrondissement')).toBe(cityKey('LYON'))
+    expect(cityKey('Évry-Courcouronnes')).toBe('evry courcouronnes')
+    expect(cityKey('Lyon')).not.toBe(cityKey('Lyons-la-Forêt'))
   })
   it('niveaux de prix', () => {
     const l = priceLevels([1.7, 1.75, 1.8, 1.85, 1.9])

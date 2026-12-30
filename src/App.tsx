@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AreaPrices } from './components/AreaPrices'
 import { AboutDialog, RouteDialog } from './components/Dialogs'
 import { Panel, snapHeight, type Snap } from './components/Panel'
 import { PlaceSearch } from './components/PlaceSearch'
@@ -8,6 +9,7 @@ import { StationList } from './components/StationList'
 import { StationMap, isInside, type VisibleArea } from './components/StationMap'
 import { TopStations } from './components/TopStations'
 import { InfoIcon, LocateIcon, LogoMark, Notice, RefreshIcon, Segmented } from './components/ui'
+import { useAreaPrices } from './hooks/useAreaPrices'
 import { useGeolocation } from './hooks/useGeolocation'
 import { useStations } from './hooks/useStations'
 import { FUELS, RADII, fuelLabel } from './lib/fuels'
@@ -111,7 +113,9 @@ export function App() {
   const cheapest = useMemo(() => findCheapest(views), [views])
   const nearestPriced = useMemo(() => findNearest(views.filter(isRankable)), [views])
   const highlightedIds = useMemo(() => top.map((v) => v.id), [top])
-  const selected = inRange.find((v) => v.id === selectedId) ?? null
+  const areas = useAreaPrices(originPoint, fuel, names)
+  // Le moins cher de la région peut être hors du rayon : sa fiche reste consultable.
+  const selected = inRange.find((v) => v.id === selectedId) ?? areas.find((a) => a.station?.id === selectedId)?.station ?? null
 
   const frame = useMemo(
     () => (originPoint && !zone ? { center: originPoint, radiusKm: radius } : null),
@@ -137,6 +141,12 @@ export function App() {
     setZone(null)
     setVisibleArea(null)
     setRecenterKey((k) => k + 1)
+  }
+
+  const closeDetail = () => {
+    // Au retour d'une station lointaine, la carte revient autour de l'utilisateur.
+    if (selected && !inRange.includes(selected) && !zone) backToOrigin()
+    setSelectedId(null)
   }
 
   const select = useCallback((id: number) => {
@@ -190,7 +200,7 @@ export function App() {
 
       <main ref={main} className="relative min-h-0 flex-1 min-[900px]:flex">
         <Panel snap={snap} onSnap={setSnap} available={size.height} overlayKey={selectedId}
-          overlay={selected && <StationDetail station={selected} fuel={fuel} onBack={() => setSelectedId(null)} onRoute={setRouteTo} />}>
+          overlay={selected && <StationDetail station={selected} fuel={fuel} onBack={closeDetail} onRoute={setRouteTo} />}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-3 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] min-[900px]:p-4">
             <div className="flex items-center justify-between gap-2 px-1">
               <p aria-live="polite" className="leading-snug">
@@ -245,6 +255,7 @@ export function App() {
                 {top.length > 0
                   ? <TopStations title={`${activeSort === 'price' ? 'Les moins chères' : 'Les plus proches'}${zone ? ' de la zone' : ''}`} stations={top} onSelect={select} onRoute={setRouteTo} />
                   : <Notice title="Aucun prix récent">Les prix publiés ici ont plus de 30 jours. Ils sont affichés plus bas, avec leur date.</Notice>}
+                {!zone && <AreaPrices rows={areas} fuel={fuel} onSelect={(s) => select(s.id)} onRoute={setRouteTo} />}
                 {nearestPriced && cheapest && <Savings nearest={nearestPriced} cheapest={cheapest} litres={litres} onLitres={setLitres} />}
               </>
             )}
